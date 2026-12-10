@@ -1,55 +1,61 @@
-# Commodity Trade Finance Risk Monitor
+# Commodity Markets Monitor
 
-A Python / Streamlit dashboard that marks a commodity trade finance book to market and flags collateral shortfalls.
+An interactive Python dashboard covering **17 commodity futures markets** (energy, metals, grains, softs, livestock): futures curves, inter-commodity spreads, seasonality, hedge-fund positioning from the CFTC, a backtest of positioning signals, volatility analytics and a daily news brief.
 
-Banks that finance commodity traders (cargoes in transit, inventories in storage, pre-export deals) lend against the value of the goods. When prices fall, the collateral may no longer cover the loan and the bank issues a **margin call**. This tool monitors that risk on a fictitious portfolio of 12 deals across energy, metals, grains and gold.
+All data is **public and real**, refreshed automatically: Yahoo Finance (futures prices, contract by contract), the CFTC Commitments of Traders report and Google News.
 
 ## Features
 
-- **Market data**: front-month futures (Brent, WTI, copper, aluminium, wheat, corn, soybeans, gold) from Yahoo Finance, with automatic unit conversion (USc/bushel → USD/t, USD/lb → USD/t). Falls back to a correlated simulation if data is unavailable.
-- **Collateral valuation**: market value, borrowing base, LTV and coverage ratio for each deal.
-- **Margin-call engine**: status (OK / Watch / Margin call), cash amount needed to restore the initial LTV, and the price drop that would trigger a call ("distance to call").
-- **Deal drill-down**: LTV history since inception against the trigger level.
-- **Stress testing**: predefined scenarios (oil crash, China slowdown, bumper harvest, global recession) or custom shocks by commodity.
-- **Unit tests** for the risk logic (`pytest`).
-
-## Methodology
-
-| Concept | Formula |
+| Tab | What it shows |
 |---|---|
-| Market value | quantity × price per unit |
-| Max LTV | 1 − haircut |
-| Borrowing base | market value × (1 − haircut) |
-| LTV | loan / market value |
-| Margin call | triggered when LTV > max LTV; amount = loan − initial LTV × market value |
-| Distance to call | (loan / max LTV) / market value − 1 |
+| **Overview** | Performance (1D to 1Y) per commodity, curve shape, roll yield, volatility, fund positioning, heatmap and automatic alerts |
+| **Futures curves** | Term structure today vs 1W / 1M / 3M / 6M ago, contango vs backwardation, annualised roll yield, M1–M2 spread history, calendar spread between any two contracts |
+| **Spreads** | 3-2-1, gasoline and diesel crack spreads, Brent–WTI, soybean crush, gold/silver, gold/copper, soybean/corn and oil/gas ratios, with z-scores and 5-year percentiles |
+| **Seasonality** | Average monthly returns and hit rates over 15 years, this year's path vs the 10-year seasonal norm, monthly return heatmap |
+| **Positioning (COT)** | Managed-money net positions, COT index (0–100), crowded-trade flags, positions by trader category (funds, producers/merchants, swap dealers) vs price |
+| **COT backtest** | Four weekly strategies (contrarian at extremes, scaled contrarian, follow the funds, positioning momentum) with transaction costs, Sharpe, drawdown, hit rate, rank IC and quintile analysis of forward returns, cross-commodity league table and equal-weight portfolio |
+| **Volatility** | Realised volatility, 5-year percentile, volatility cones, correlation matrix of weekly returns |
+| **News** | Headlines by commodity plus trade finance, trading houses and freight, filtered for relevance and tagged bullish / bearish |
+| **Daily brief** | One-page morning summary: alerts, market table, curve shape, fund positioning, headlines |
 
-Loans are booked at each deal's start date using that day's price × the initial LTV. Haircuts are set by asset class, reflecting price volatility and liquidity (e.g. 8% gold, 12–15% base metals and crude, 20% grains).
+A GitHub Actions workflow builds the brief every weekday morning, commits it to [`briefs/`](briefs/) and opens an issue so it lands in the owner's inbox.
 
-## Run it
+## Methodology highlights
+
+- **Futures curves**: every listed contract (e.g. `CLF27.NYM`) is downloaded individually. Roll yield is `−ln(F2/F1) / Δt`: positive in backwardation, where a long position gains as it rolls.
+- **Roll-free daily moves**: continuous front-month series jump when they roll to the next contract, so 1D and 1W moves are measured on a single contract.
+- **COT index**: `100 × (net − min) / (max − min)` of the managed-money net position over a 1 to 5-year look-back. Readings above 90 or below 10 flag crowded trades.
+- **No look-ahead in backtests**: COT positions are as of Tuesday and published Friday afternoon, so trades are executed at the close of the next trading day.
+- **Crack spread**: `(2 × RBOB × 42 + ULSD × 42 − 3 × WTI) / 3` in USD/bbl. **Board crush**: `meal × 0.022 + oil × 0.11 − beans / 100` in USD/bu.
+- **Headline tone**: keyword lexicon with whole-word matching. It is a quick filter, not a forecast.
+
+**Limitations**: continuous series used for long-horizon statistics are not roll-adjusted; backtests ignore margin and financing costs, and their parameters are in-sample.
+
+## Run it locally
 
 ```bash
 pip install -r requirements.txt
-streamlit run app.py
-pytest
+streamlit run app.py          # dashboard
+python scripts/daily_brief.py # morning brief in briefs/latest.md
+pytest                        # unit tests (no network needed)
 ```
 
 ## Project structure
 
 ```
-app.py               Streamlit dashboard
-src/prices.py        market data download, unit conversion, synthetic fallback
-src/collateral.py    deal booking, valuation, LTV, margin calls
-src/stress.py        stress scenarios
-data/portfolio.csv   fictitious deal book (edit to test your own deals)
-tests/               unit tests
+app.py                  Streamlit dashboard
+src/universe.py         17 commodities: tickers, contract months, units, CFTC codes
+src/data.py             Yahoo Finance and CFTC data access
+src/curves.py           term structure, roll yield, calendar spreads
+src/spreads.py          crack, crush and ratio spreads
+src/seasonality.py      monthly statistics and seasonal paths
+src/cot.py              Commitments of Traders analytics
+src/backtest.py         COT strategies, performance statistics, predictive power
+src/analytics.py        performance, volatility, correlation
+src/news.py             news by commodity, relevance filter, headline tone
+src/brief.py            daily brief in Markdown
+scripts/daily_brief.py  brief generator used by GitHub Actions
+tests/                  unit tests
 ```
 
-## Roadmap
-
-- Futures curves: contango / backwardation and roll yield
-- Portfolio VaR (historical and parametric) on collateral value
-- CFTC Commitments of Traders positioning
-- Concentration limits by borrower and commodity
-
-*Educational project. The portfolio and borrowers are fictitious.*
+Built by Tristan Darley.
