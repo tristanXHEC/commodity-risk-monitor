@@ -2,6 +2,8 @@
 
 An interactive Python dashboard covering **17 commodity futures markets** (energy, metals, grains, softs, livestock): futures curves, inter-commodity spreads, seasonality, hedge-fund positioning from the CFTC, a backtest of positioning signals, volatility analytics and a daily news brief.
 
+**Daily snapshot**: https://tristanxhec.github.io/commodity-risk-monitor/ (rebuilt every weekday morning)
+
 All data is **public and real**, refreshed automatically: Yahoo Finance (futures prices, contract by contract), the CFTC Commitments of Traders report and Google News.
 
 ## Features
@@ -18,7 +20,7 @@ All data is **public and real**, refreshed automatically: Yahoo Finance (futures
 | **News** | Headlines by commodity plus trade finance, trading houses and freight, filtered for relevance and tagged bullish / bearish |
 | **Daily brief** | One-page morning summary: alerts, market table, curve shape, fund positioning, headlines |
 
-A GitHub Actions workflow builds the brief every weekday morning, commits it to [`briefs/`](briefs/) and opens an issue so it lands in the owner's inbox.
+A GitHub Actions workflow runs every weekday morning: it rebuilds the static website in [`docs/`](docs/) (served by GitHub Pages), commits the brief to [`briefs/`](briefs/) and opens an issue so it lands in the owner's inbox.
 
 ## Methodology highlights
 
@@ -37,6 +39,7 @@ A GitHub Actions workflow builds the brief every weekday morning, commits it to 
 pip install -r requirements.txt
 streamlit run app.py          # dashboard
 python scripts/daily_brief.py # morning brief in briefs/latest.md
+python scripts/build_site.py  # static website in docs/index.html
 pytest                        # unit tests (no network needed)
 ```
 
@@ -55,6 +58,7 @@ src/analytics.py        performance, volatility, correlation
 src/news.py             news by commodity, relevance filter, headline tone
 src/brief.py            daily brief in Markdown
 scripts/daily_brief.py  brief generator used by GitHub Actions
+scripts/build_site.py   static website snapshot (docs/index.html) for GitHub Pages
 tests/                  unit tests
 ```
 
